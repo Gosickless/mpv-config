@@ -41,21 +41,24 @@ local function remember_subtitles()
     file:write(utils.format_json(history)); file:close()
 end
 mp.register_event('start-file', function() ready = false end)
-mp.register_event('file-loaded', function()
+-- Supply remembered files before mpv initializes subtitle selection. Adding them
+-- at file-loaded can leave a saved sid pointing at a track that did not exist yet.
+mp.add_hook('on_load', 50, function()
     local video = mp.get_property('path')
     local history = read_history()
+    local files = mp.get_property_native('file-local-options/sub-files', {})
     local known = {}
-    for _,track in ipairs(mp.get_property_native('track-list') or {}) do
-        local path = track['external-filename']
-        if track.type == 'sub' and path then known[path_key(path)] = true end
-    end
+    for _,path in ipairs(files) do known[path_key(path)] = true end
     for _,path in ipairs(video and history and history[path_key(video)] or {}) do
         local info = utils.file_info(path)
         if info and info.is_file and not known[path_key(path)] then
-            mp.commandv('sub-add', path, 'auto')
+            files[#files+1] = path
             known[path_key(path)] = true
         end
     end
+    mp.set_property_native('file-local-options/sub-files', files)
+end)
+mp.register_event('file-loaded', function()
     ready = true
     remember_subtitles()
 end)
