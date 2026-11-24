@@ -16,7 +16,7 @@ License along with mpv.  If not, see <http://www.gnu.org/licenses/>.
 ]]
 
 -- Based on mpv 7b8915bc1/player/lua/context_menu.lua.
--- Local modification: inherit submenu direction, switching at screen edges.
+-- Local modifications: inherit submenu direction and keep continuous adjustments open.
 
 local utils = require "mp.utils"
 local assdraw = require "mp.assdraw"
@@ -574,6 +574,17 @@ local function close_submenu()
     render()
 end
 
+-- Continuous adjustments should be repeatable without reopening the menu.
+local adjustment_properties = {
+    brightness=true, contrast=true, gamma=true, saturation=true, hue=true,
+    ["video-aspect-override"]=true, deinterlace=true,
+    ["video-zoom"]=true, ["video-pan-x"]=true, ["video-pan-y"]=true,
+    ["video-rotate"]=true, panscan=true, ["audio-delay"]=true,
+    ["sub-delay"]=true, ["sub-pos"]=true, ["sub-scale"]=true,
+    ["sub-visibility"]=true, ["sub-ass-override"]=true, speed=true,
+}
+local adjustment_commands = {set=true, add=true, multiply=true, cycle=true, ["cycle-values"]=true}
+
 local function activate_focused_item(update_focus)
     local item = items[focused_level][focused_index]
 
@@ -583,7 +594,10 @@ local function activate_focused_item(update_focus)
 
     if item.data.cmd then
         mp.command(item.data.cmd)
-        close()
+        local command, property = item.data.cmd:match("^%s*(%S+)%s+(%S+)")
+        if not (adjustment_commands[command] and adjustment_properties[property]) then
+            close()
+        end
         return
     end
 

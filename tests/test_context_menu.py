@@ -55,6 +55,24 @@ assert(child().x==400,'right-edge flip was not inherited')
 for _,menu in ipairs(open_menus) do
  assert(menu.x>=0 and menu.x+menu.width<=1000,'menu outside screen')
 end
+local closed,executed=0,0
+close=function() closed=closed+1 end
+mp.command=function() executed=executed+1 end
+focused_level,focused_index=1,1
+for _,cmd in ipairs({'add brightness 1','add contrast -1','set speed 1.5',
+ 'multiply speed 1.1','add sub-delay .1','add audio-delay -.1',
+ 'add video-zoom .1','set gamma 0; set brightness 0'}) do
+ items={{{data={cmd=cmd}}}}
+ activate_focused_item();activate_focused_item()
+ assert(closed==0,'adjustment closed menu: '..cmd)
+end
+assert(executed==16,'repeated adjustment did not run')
+for _,cmd in ipairs({'quit','script-binding load_local_subtitle/open','set sid 2'}) do
+ items={{{data={cmd=cmd}}}}
+ local before=closed
+ activate_focused_item()
+ assert(closed==before+1,'non-adjustment did not close menu: '..cmd)
+end
 ]==]
 local ok,err=pcall(function() assert(loadstring(code..'\\n'..scenario))() end)
 mp=real_mp
