@@ -11,6 +11,48 @@ SOURCE=Path(__file__).resolve().parents[1]/'scripts/context_menu.lua'
 
 @unittest.skipUnless(MPV,'Set RIFE_TEST_MPV for the Lua positioning test')
 class MenuTests(unittest.TestCase):
+    def test_double_click_stays_in_menu(self):
+        with tempfile.TemporaryDirectory(prefix='menu-click-') as tmp:
+            script=Path(tmp)/'click.lua'
+            script.write_text('''
+local function check(condition, message)
+ if not condition then mp.msg.error(message); mp.commandv('quit', 1) end
+end
+local function open(cmd)
+ mp.set_property_native('menu-data', {{type='command', title='Test', cmd=cmd}})
+ mp.commandv('script-message-to', 'context_menu', 'open')
+end
+local function click(mode) mp.commandv('mouse', 8, 12, 0, mode) end
+local function fullscreen() return mp.get_property_bool('fullscreen') end
+local function menu_open() return mp.get_property_native('user-data/mpv/context-menu/open') end
+mp.register_event('file-loaded', function()
+ open('add brightness 1')
+ mp.add_timeout(0.10, function() click('single'); click('single'); click('double') end)
+ mp.add_timeout(0.20, function()
+  check(menu_open() and mp.get_property_number('brightness') == 2, 'lost menu clicks')
+  check(not fullscreen(), 'adjustment toggled fullscreen')
+  mp.commandv('keypress', 'ESC')
+ end)
+ mp.add_timeout(0.30, function() open('cycle mute') end)
+ mp.add_timeout(0.40, function() click('single') end)
+ mp.add_timeout(0.50, function()
+  check(not menu_open() and mp.get_property_bool('mute'), 'menu action did not run')
+  click('double')
+ end)
+ mp.add_timeout(0.60, function() check(not fullscreen(), 'second click leaked after closing menu') end)
+ mp.add_timeout(0.85, function() click('double') end)
+ mp.add_timeout(0.95, function()
+  check(fullscreen(), 'normal double click was not restored')
+  mp.commandv('quit', 0)
+ end)
+end)
+''',encoding='utf-8')
+            result=subprocess.run([MPV,'--no-config','--load-scripts=no','--load-context-menu=no',
+                '--vo=null','--ao=null','--pause','--input-doubleclick-time=300',
+                '--script='+str(SOURCE),'--script='+str(script),'av://lavfi:color=size=1280x720'],
+                capture_output=True,timeout=10)
+            self.assertEqual(result.returncode,0,(result.stdout+result.stderr).decode(errors='replace'))
+
     def test_direction_inheritance_and_screen_edges(self):
         with tempfile.TemporaryDirectory(prefix='menu-direction-') as tmp:
             script=Path(tmp)/'test.lua'

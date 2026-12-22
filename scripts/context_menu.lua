@@ -16,7 +16,7 @@ License along with mpv.  If not, see <http://www.gnu.org/licenses/>.
 ]]
 
 -- Based on mpv 7b8915bc1/player/lua/context_menu.lua.
--- Local modifications: inherit submenu direction and keep continuous adjustments open.
+-- Local modifications: inherit submenu direction, keep adjustments open and consume double clicks.
 
 local utils = require "mp.utils"
 local assdraw = require "mp.assdraw"
@@ -621,6 +621,21 @@ local function handle_click()
     activate_focused_item()
 end
 
+local function ignore_double_click() end
+local double_click_timer
+local function handle_left_click()
+    handle_click()
+    if mp.get_property_native("user-data/mpv/context-menu/open") then return end
+
+    -- The first click can close the menu before mpv sends MBTN_LEFT_DBL.
+    if double_click_timer then double_click_timer:kill() end
+    mp.add_forced_key_binding("MBTN_LEFT_DBL", "_context_menu_after_click", ignore_double_click)
+    double_click_timer = mp.add_timeout(mp.get_property_number("input-doubleclick-time") / 1000, function ()
+        mp.remove_key_binding("_context_menu_after_click")
+        double_click_timer = nil
+    end)
+end
+
 local function handle_esc()
     if focused_level > 1 then
         close_submenu()
@@ -650,7 +665,8 @@ end
 
 local bindings = {
     MOUSE_MOVE = handle_mouse_move,
-    MBTN_LEFT = handle_click,
+    MBTN_LEFT = handle_left_click,
+    MBTN_LEFT_DBL = ignore_double_click,
     MBTN_MID = handle_click,
     MBTN_RIGHT = handle_click,
     UP = function () move_focus(-1) end,
