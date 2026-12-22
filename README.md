@@ -6,6 +6,8 @@ Windows 下使用的个人 mpv 配置，主要用于动漫播放。包含 Modern
 
 已加载的本地外挂字幕会按视频路径记录到本机 `subtitle-history.json`。下次打开同一视频时自动加入可选字幕列表，跳过已加载或已删除的字幕；视频或字幕移动、改名后需重新加载。此记录不提交到仓库。
 
+可在本机 `state/audio-languages.json` 中为指定视频设置首选音轨语言，例如 `{"d:/movies/example.mkv": "en"}`。路径使用小写绝对路径和正斜杠。未列出的视频仍按原设置选音轨，此文件不提交到仓库。
+
 右键菜单使用本地 `scripts/context_menu.lua`，基于当前mpv构建对应的上游提交`7b8915bc1`，保留其[LGPL许可](scripts/LICENSE.LGPL-2.1.txt)。子菜单继承父菜单的展开方向，当前方向空间不足时才换边；`load-context-menu=no`用于避免同时加载内置版本。
 
 本仓库保存配置、脚本、字体和着色器，播放器本体需要单独安装。
